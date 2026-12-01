@@ -2,6 +2,7 @@
 
 # Update PKGBUILD from release metadata emitted by check_upstream.sh. .SRCINFO
 # remains generated output and is refreshed by the caller with makepkg.
+# Lo manda pj-template-arch (plantillas/hijo/scripts); no lo edites en el hijo.
 
 set -Eeuo pipefail
 

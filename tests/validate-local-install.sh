@@ -153,6 +153,13 @@ run_container_validation() {
 
 main() {
   parse_help_arg "$@"
+  # Validador manual: necesita docker en el host. El CI generado corre
+  # tests/*.sh en archlinux:base-devel sin docker, así que ahí se salta (el
+  # CI legacy tampoco lo corría); a mano se comporta igual que siempre.
+  if [ -n "${CI:-}" ] && ! command -v docker > /dev/null 2>&1; then
+    printf 'SKIP: en CI no hay docker, este validador es manual\n'
+    exit 0
+  fi
   check_host_deps
   validate_source_dir
   setup_archive_workspace

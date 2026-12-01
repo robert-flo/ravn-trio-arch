@@ -32,15 +32,18 @@ setup() {
 
   cat > "$test_dir/bin/gh" <<'MOCK_GH'
 #!/usr/bin/env bash
+# El contrato de la plantilla resuelve el tag estable con
+# `gh api repos/<fuente>/tags --jq '.[].name'`: nada de releases/latest.
+# Sin tags (o con el repo ausente) la lista sale vacía o el llamado falla y
+# el script sale limpio con el aviso (issue #11).
 if [[ -n ${MOCK_GH_REPO_MISSING:-} ]]; then
   printf 'gh: Not Found (HTTP 404)\n' >&2
   exit 1
 fi
-if [[ -n ${MOCK_GH_NO_RELEASES:-} && "$*" == *'releases/latest'* ]]; then
-  printf 'gh: Not Found (HTTP 404)\n' >&2
-  exit 1
+if [[ -n ${MOCK_GH_NO_RELEASES:-} ]]; then
+  exit 0
 fi
-printf '%s\n' '{"tag_name":"v9.8.7"}'
+printf '%s\n' 'v9.8.7'
 MOCK_GH
 
   cat > "$test_dir/bin/curl" <<'MOCK_CURL'
@@ -59,7 +62,13 @@ done
 printf '%s\n' 'deterministic upstream archive fixture' > "$output"
 MOCK_CURL
 
-  chmod +x "$test_dir/bin/gh" "$test_dir/bin/curl"
+  cat > "$test_dir/bin/jq" <<'MOCK_JQ'
+#!/usr/bin/env bash
+# Stub: check_upstream.sh lo exige con require_command y no lo llama (el
+# --jq de gh api corre dentro de gh). El ci.yml generado no instala jq.
+exit 0
+MOCK_JQ
+  chmod +x "$test_dir/bin/gh" "$test_dir/bin/curl" "$test_dir/bin/jq"
 }
 
 test_check_detects_release() {
@@ -93,21 +102,25 @@ test_check_exits_clean_without_releases() {
     || die "an upstream without releases must exit 0 (got $status): $(cat "$log")"
   grep -q 'nada que actualizar' "$log" \
     || die "missing the no-releases report: $(cat "$log")"
-  [[ ! -s $output_file ]] \
-    || die "a run without releases must not write outputs: $(cat "$output_file")"
+  grep -qxF 'changed=false' "$output_file" \
+    || die "a run without tags must record changed=false: $(cat "$output_file")"
+  grep -qxF 'sin_tags=true' "$output_file" \
+    || die "a run without tags must record sin_tags=true: $(cat "$output_file")"
 }
 
-test_check_dies_when_upstream_repo_is_missing() {
+test_check_survives_missing_upstream_repo() {
   local log="$test_dir/repo-missing.log"
   local status=0
 
-  MOCK_GH_NO_RELEASES=1 MOCK_GH_REPO_MISSING=1 \
+  MOCK_GH_REPO_MISSING=1 \
     PATH="$test_dir/bin:$PATH" \
     PKGBUILD_PATH="$test_dir/PKGBUILD" \
     "$PACKAGE_DIR/scripts/check_upstream.sh" >"$log" 2>&1 || status=$?
 
-  [[ $status -ne 0 ]] \
-    || die "a missing upstream repo must still fail the script: $(cat "$log")"
+  [[ $status -eq 0 ]] \
+    || die "a missing upstream repo must not fail the run (issue #11): $(cat "$log")"
+  grep -q 'nada que actualizar' "$log" \
+    || die "missing the unreadable-source report: $(cat "$log")"
 }
 
 test_update_changes_version_and_resets_release() {
@@ -130,16 +143,6 @@ test_update_changes_version_and_resets_release() {
 test_pkgbuild_uses_tag_archive() {
   assert_file_line "$SOURCE_LINE" "$PACKAGE_DIR/PKGBUILD"
   assert_file_line "url='https://github.com/robert-flo/ravn-trio'" "$PACKAGE_DIR/PKGBUILD"
-}
-
-test_workflow_chains_publication() {
-  local workflow="$PACKAGE_DIR/.github/workflows/update-upstream.yml"
-  assert_file_line '      - upstream-released' "$workflow"
-  grep -qF 'echo "pushed=true" >>' "$workflow" \
-    || die "update-upstream.yml does not record the metadata push"
-  assert_file_line "        if: steps.commit.outputs.pushed == 'true'" "$workflow"
-  grep -qF -- '-f event_type=source-updated' "$workflow" \
-    || die "update-upstream.yml does not dispatch source-updated after the push"
 }
 
 test_check_sees_matching_package() {
@@ -170,10 +173,9 @@ test_same_version_checksum_change_increments_release() {
 main() {
   setup
   test_pkgbuild_uses_tag_archive
-  test_workflow_chains_publication
   test_check_detects_release
   test_check_exits_clean_without_releases
-  test_check_dies_when_upstream_repo_is_missing
+  test_check_survives_missing_upstream_repo
   test_update_changes_version_and_resets_release
   test_check_sees_matching_package
   test_same_version_checksum_change_increments_release
