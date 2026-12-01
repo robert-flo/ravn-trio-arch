@@ -3,6 +3,6 @@
 pkgname: "ravn-trio"
 fuente: "robert-flo/ravn-trio"
 canal: "stable"
-template_ref: "fddcf0576600d5dfadacce6d0a25ae8ddf209502"
+template_ref: "1ef92d9ebbb2d6016ddcc0b306a43a07d6b13b5d"
 extras:
   - LICENSE
