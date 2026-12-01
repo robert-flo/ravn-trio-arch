@@ -1,0 +1,8 @@
+# Config del hijo en modo dependencia (schema/paquete.schema.json de pj-template-arch valida).
+# template_ref es el SHA de robert-flo/pj-template-arch del que este repo depende.
+pkgname: "ravn-trio"
+fuente: "robert-flo/ravn-trio"
+canal: "stable"
+template_ref: "fddcf0576600d5dfadacce6d0a25ae8ddf209502"
+extras:
+  - LICENSE
