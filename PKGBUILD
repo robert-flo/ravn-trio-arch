@@ -1,5 +1,5 @@
 pkgname=ravn-trio
-pkgver=0.2.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc='Trío PM/WK/RV local en herdr: pj-trio y plugin ravn.trio'
 arch=('any')
@@ -14,7 +14,7 @@ optdepends=('tobi-try: clonar con try-clone el proyecto meta que falte (PJ_TRIO_
 # sube pkgver y este sha256 cuando sale un release nuevo de ravn-trio.
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=(
-  'dd84d2f20384781824157f827ada882abb18d51b21f8f5f5b12f00f37e8e9e7a'
+  '4908c992b61bd0145e0e304fe9e32599441e1ad9146dcb0b29d3061143c27aab'
 )
 
 package() {
